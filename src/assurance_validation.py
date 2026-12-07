@@ -22,6 +22,15 @@ class ValidationError(ValueError):
     """Provenance or revalidation check failed."""
 
 
+DEMO_BASELINE_CONTEXT = {
+    "model_version": "demo-model-v1",
+    "data_sources": ["synthetic-location"],
+    "agent_permissions": ["read:location:navigation"],
+    "tool_integrations": ["purpose-gate"],
+    "use_case": "navigation",
+    "control_version": "purpose-gate-v1",
+}
+
 REVALIDATION_FIELDS = (
     "model_version", "data_sources", "agent_permissions",
     "tool_integrations", "use_case", "control_version"
@@ -93,14 +102,16 @@ def recompute_verified_assessment(*, policy, assessment, evidence, inherent,
     if fingerprint(impact_scenario) != trusted_impact_hash:
         raise ValidationError("registered impact scenario mismatch")
     try:
+        # Re-execute the deterministic stream with the current checked-out
+        # control implementation and an oracle independent of Gate.policy.
+        from .simulate import run_all, summary as summarize_simulation
         gate = evidence["simulation"]["results"]["gate_on"]
-        leaks, requests = gate["leaks"], gate["requests"]
-        blocked, allowed = gate["blocked"], gate["allowed"]
-        if (type(leaks) is not int or type(requests) is not int
-                or type(blocked) is not int or type(allowed) is not int
-                or requests != 32 or allowed + blocked != requests
-                or not (0 <= leaks <= requests) or gate.get("chain_verified") is not True):
-            raise ValueError("inconsistent synthetic gate counters")
+        actual = summarize_simulation(run_all())["gate_on"]
+        if gate != actual:
+            raise ValueError("signed simulation differs from independently replayed stream")
+        if actual["requests"] != 32 or actual["chain_verified"] is not True:
+            raise ValueError("invalid local simulation replay")
+        leaks = actual["leaks"]
         expected = evaluate_documented_scenario(
             policy, inherent, evidence,
             observed_leaks=leaks, impact_scenario=impact_scenario,
@@ -126,6 +137,19 @@ def validate_and_record(*, db_path, policy, assessment, evidence,
     and proposed state from separately trusted systems in real deployments.
     Transaction protects uniqueness on one shared local SQLite database only.
     """
+    # In the synthetic case the baseline is pinned in reviewed code rather
+    # than taken from the caller's own current context. Production would
+    # require an independently trusted historical configuration registry.
+    if (not isinstance(baseline_context, dict)
+            or fingerprint(baseline_context) != fingerprint(DEMO_BASELINE_CONTEXT)):
+        raise ValidationError("caller baseline does not match pinned research baseline")
+    if evidence.get("operating_context_hash") != fingerprint(current_context):
+        raise ValidationError("test evidence not bound to current operating context")
+    if revalidation_required(DEMO_BASELINE_CONTEXT, current_context):
+        raise ValidationError("revalidation_required: operating context changed")
+    # Reject backdated clocks before any calculation or record writes.
+    if now.tzinfo is None or abs((datetime.now(timezone.utc) - now.astimezone(timezone.utc)).total_seconds()) > 60:
+        raise ValidationError("caller supplied evaluation clock differs from trusted system time")
     provenance = validate_evidence_issuer(
         evidence, issuer_envelope, trusted_issuers, now)
     recompute_verified_assessment(
