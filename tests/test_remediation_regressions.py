@@ -52,7 +52,7 @@ def test_remediation_04_synthetic_leak_mismatch_rejected_even_when_signed(tmp_pa
     args = setup(tmp_path)
     args["evidence"]["simulation"]["results"]["gate_on"]["leaks"] = 13
     resign_evidence(args)
-    with pytest.raises(ValidationError, match="recalculated"):
+    with pytest.raises(ValidationError, match="simulation"):
         validate_and_record(**args)
 
 
