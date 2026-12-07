@@ -11,6 +11,8 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from src.rating import rate, residual, REDUCTION_RULE  # noqa: E402
 from src.simulate import run_all, summary as sim_summary  # noqa: E402
+from src.decision_attestation import fingerprint  # noqa: E402
+from src.assurance_validation import DEMO_BASELINE_CONTEXT  # noqa: E402
 import hashlib  # noqa: E402
 
 
@@ -72,8 +74,10 @@ def main():
         "control": scenario["control"]["name"],
         "tested_at": now.isoformat(),
         "tested_by": args.tester,
+        "operating_context_hash": fingerprint(DEMO_BASELINE_CONTEXT),
         "conditions": {
             "commit": git("rev-parse", "HEAD"),
+            "source_sha256": hashlib.sha256((ROOT / "src" / "purpose_gate.py").read_bytes()).hexdigest(),
             "python": platform.python_version(),
             "platform": platform.platform(),
             "environment": "CI" if os.environ.get("GITHUB_ACTIONS") else "local",
@@ -105,7 +109,14 @@ def main():
     path.write_text(json.dumps(evidence, indent=2))
     digest = hashlib.sha256(path.read_bytes()).hexdigest()
     manifest = path.with_suffix(".manifest.json")
-    manifest.write_text(json.dumps({"file": path.name, "sha256": digest, "created_at": now.isoformat()}, indent=2))
+    manifest.write_text(json.dumps({
+        "file": path.name,
+        "sha256": digest,
+        "canonical_sha256": fingerprint(evidence),
+        "control_sha256": evidence["conditions"]["source_sha256"],
+        "commit": evidence["conditions"]["commit"],
+        "created_at": now.isoformat(),
+    }, indent=2))
     for f in (".junit.xml", ".pytest_report.json"):
         (ROOT / f).unlink(missing_ok=True)
     print(json.dumps({"evidence_file": str(path.relative_to(ROOT)), "results": summary,
