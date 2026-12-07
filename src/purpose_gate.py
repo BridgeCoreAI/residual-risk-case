@@ -30,12 +30,24 @@ class Gate:
             why = "missing purpose"
         elif purpose not in self.policy["permitted_purposes"]:  # exact match, no normalisation
             why = "purpose not permitted"
-        elif purpose not in consent.get("purposes", []):
+        elif (not isinstance(consent, dict)
+              or not isinstance(consent.get("purposes"), (list, tuple, set))
+              or any(not isinstance(x, str) for x in consent["purposes"])
+              or purpose not in consent["purposes"]):
             why = "no consent for purpose"
-        elif datetime.fromisoformat(consent["expires_at"]) <= now:
-            why = "consent expired"
+        elif not isinstance(consent.get("expires_at"), str):
+            why = "missing or invalid consent expiry"
         else:
-            allowed, why = True, "permitted purpose with valid consent"
+            try:
+                expiry = datetime.fromisoformat(consent["expires_at"].replace("Z", "+00:00"))
+                if expiry.tzinfo is None or now.tzinfo is None:
+                    raise ValueError("timezone required")
+                if expiry <= now:
+                    why = "consent expired"
+                else:
+                    allowed, why = True, "permitted purpose with valid consent"
+            except (ValueError, TypeError, OverflowError):
+                why = "missing or invalid consent expiry"
         self.log.append({"purpose": purpose, "allowed": allowed, "why": why, "at": now.isoformat()})
         return allowed
 
@@ -49,4 +61,4 @@ class LocationStore:
     def read(self, user_id: str, purpose, consent: dict, now: datetime | None = None):
         if not self._gate.decide(purpose, consent, now):
             raise PurposeViolation(self._gate.log[-1]["why"])
-        return self._records[user_id]
+        return deepcopy(self._records[user_id])
