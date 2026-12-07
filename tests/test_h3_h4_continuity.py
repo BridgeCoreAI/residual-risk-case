@@ -83,8 +83,7 @@ def test_h4_any_material_event_blocks_new_approval_with_unchanged_context(tmp_pa
                           details={"reassessment": "required"}, authorized_fixture=True)
     with pytest.raises(ValidationError, match="material event"):
         validate_and_record(**args)
-    with sqlite3.connect(args["db_path"]) as con:
-        assert con.execute("SELECT count(*) FROM decision_receipts").fetchone()[0] == 0
+    assert_no_accepted_receipts(args["db_path"])
 
 
 def test_h4_caller_replaced_baseline_still_denied_with_existing_event(tmp_path):
