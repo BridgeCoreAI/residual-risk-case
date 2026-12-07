@@ -1,0 +1,45 @@
+# Claude second-model review — Remediation register (17 findings)
+
+**Original reviewer evidence:** User-supplied `GEO-001_Part3_Second_Model_Technical_Review.md` and accompanying `common.py`, `p1.py`, `p2.py`, `mut.py`, `p3_skipped_tests_and_recovery.sh`. Preserve the original artifacts without editing or attributing subsequent remediation to Claude.
+
+**Review classification:** Separate AI-model technical assessment, not a human audit.
+
+**Working branch:** `feature/part-3-risk-boundaries`. Publication and merge: **ON HOLD**.
+
+**Evidence snapshot:** GitHub Actions run https://github.com/BridgeCoreAI/residual-risk-case/actions/runs/47749615509 at commit `ed3545c70d13a0199d134c1267b0965b33bd6ae3`. Python 3.10 and 3.12 both passed **124 Part 3 tests**; the skipped-operation end-to-end probe succeeded in proving a rejection; fresh CI evidence passed local artifact verification. The older 2026-11-16 evidence is labelled `HISTORICAL_UNVERIFIED`, not accepted as newly verified evidence.
+
+## Finding-by-finding status
+
+| ID | Risk | Research-level correction / remaining limitation | Status |
+|---|---|---|---|
+| SM-H1 | Skipped tests recognized as pass | Required test manifest and execution counting; skipped/missing tests fail; isolated CI attack verifies residual stays 20 | Remediated / tested |
+| SM-H2 | Signed but fictitious counters | Deterministic simulation rerun; compare full gate summary including chain head and over-blocks | Remediated / tested in fixed stream |
+| SM-H3 | Caller controls freshness clock | Reject evaluated time more than 60s from verifier host clock | Remediated for host-clock model; external trusted time open |
+| SM-H4 | Caller supplies baseline and tests for different context | Pinned synthetic baseline and evidence-context digest | Remediated for fixed baseline; actual configuration registry open |
+| SM-M1 | Trust hashes supplied beside data | Compare registered objects and hashes against repository controlled register and impact file; do not treat sibling supplied SHA as sole root of trust | Remediated for checked-out repo; immutable externally protected registry open |
+| SM-M2 | Replay ledger is caller path, no post-record checking | Reject empty/invalid paths; optional `GEO001_LEDGER_PATH` for fixed store; receipt expiry, state inspection and test-only revocation | Partially addressed: caller path can still vary when trusted config unset, store is not tamper-proof |
+| SM-M3 | Identity string separation / same HMAC key across roles | Require different named policy authority, risk owner, tester and issuer; distinct fixture key values; normalized risk-owner/tester name match | Remediated for synthetic identity registry; real IAM, asymmetric signing open |
+| SM-M4 | Missing risk-owner role fails open | Enforce non-empty role in policy and attestation verifier | Remediated / tested |
+| SM-M5 | Signed policy can widen all ceilings | Policy must match repository draft; score ≤10, leak tolerance 0, age ≤90 days, USD modeled ceiling ≤250000 | Remediated for research register; enterprise adoption is not implied |
+| SM-M6 | Oracle shares mutable gate policy; malformed consent; mutable location records | Deep-copy control policy, fixed immutable expected purposes, stricter consent/expiry validation, defensive read copies | Remediated for tested paths; direct access to Python object attributes remains outside threat model |
+| SM-M7 | Recovery source hashed but gate object unrelated | Retest requires source path equal to gate class source path and matching digest | Partially addressed: runtime code attestations/subprocess reloading of exact source not implemented |
+| SM-M8 | Artifact / manifest not bound to verifier | Generate manifest with raw and canonical digests, source digest, commit; verify current CI artifact against local replay | Remediated for local generated CI; no external identity attestation |
+| SM-L1 | Partial-day freshness mismatch | Use timezone-aware timedelta, reject 90d12h evidence and naive datetime | Remediated / tested |
+| SM-L2 | Non-domain exceptions on malformed inputs | Validate MAC format before compare; some malformed outer structures may still throw native exceptions | Partially addressed |
+| SM-L3 | Rewriteable unanchored hash chain | Current verifier compares summary chain head with independently replayed deterministic chain; no external immutable anchor for other chains | Partially addressed |
+| SM-L4 | Stale `xfail` docstring and disposition | Corrected adversarial test docstring; review report retains historical NO-GO with appended updates | Partially addressed; historical findings retained intentionally |
+| SM-L5 | Ignored over-blocks and over-broad integrity exception | Gate summary comparison covers over-blocks; replay classification narrowed to unique decision ID | Remediated / tested in local simulation |
+
+## Additional validation and release criteria
+
+Passing CI means testable local research invariants hold; it **does not** close the external operational controls above. Do not call any remaining partial result certified or independent human assurance.
+
+Required before releasing an article with broad assurance language:
+
+1. If the article claims real identity, provenance or immutable historical approval, integrate authenticated external identity, issuer/artifact validation and a durable controlled ledger. Otherwise explicitly limit the publication to a synthetic demonstrator.
+2. Review and document which remaining medium/low findings require further code corrections vs justified exclusions in a documented threat model. In particular SM-M2 and SM-M7 are not fully closed.
+3. Resolve the conflict between historical Part 2 wording (`Medium or below without owner sign-off`) and Part 3 human review with a **proposed** versioned addendum; do not claim adoption without a real decision.
+4. Distinguish what the source records prove from what the test fixture assumes. Retain original Claude report and attach actual CI job evidence to final assessment.
+5. Obtain the user's explicit merge/publication approval. No merge or publication has occurred.
+
+**Current disposition: NO GO for merge and unqualified assurance publication.**
