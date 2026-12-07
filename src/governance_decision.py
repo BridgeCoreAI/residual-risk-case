@@ -127,3 +127,34 @@ def assess(policy: dict[str, Any], inherent: dict[str, Any], evidence: dict | No
         "execution_authorized": False,
         "limitations": "Synthetic test evidence and fictional thresholds; not actual enterprise appetite or capacity."
     }
+
+
+def evaluate_documented_scenario(policy: dict[str, Any], inherent: dict[str, Any],
+                                 evidence: dict | None, *, observed_leaks: int,
+                                 impact_scenario: dict, now: datetime,
+                                 expected_policy_sha256: str) -> dict:
+    """Part 3 end-to-end research path: bind policy and modeled impact.
+
+    expected_policy_sha256 MUST come from a trusted policy registry in any real
+    integration. Passing the digest from the same untrusted policy is insecure.
+    No authentication, policy approval, or risk acceptance is implemented here.
+    """
+    import hashlib
+    import json
+    from .impact_model import estimate_impact
+    if not isinstance(expected_policy_sha256, str) or len(expected_policy_sha256) != 64:
+        raise GovernanceInputError("expected policy digest required")
+    policy_bytes = json.dumps(policy, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    actual_sha = hashlib.sha256(policy_bytes).hexdigest()
+    policy_authorized = (actual_sha == expected_policy_sha256)
+    modeled = estimate_impact(impact_scenario)
+    result = assess(policy, inherent, evidence, observed_leaks=observed_leaks,
+                    modeled_loss_usd=modeled["total_usd"], now=now,
+                    policy_authorized=policy_authorized)
+    result["policy_sha256"] = actual_sha
+    result["expected_policy_sha256"] = expected_policy_sha256
+    result["impact_model"] = modeled
+    result["limitations"] += (
+        " Digest equality does not authenticate the policy registry or a human risk owner."
+    )
+    return result
