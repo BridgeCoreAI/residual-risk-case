@@ -42,7 +42,7 @@ Required before releasing an article with broad assurance language:
 
 1. If the article claims real identity, provenance or immutable historical approval, integrate authenticated external identity, issuer/artifact validation and a durable controlled ledger. Otherwise explicitly limit the publication to a synthetic demonstrator.
 2. Review and document which remaining medium/low findings require further code corrections vs justified exclusions in a documented threat model. In particular SM-M2 and SM-M7 remain qualified for any claim beyond this fixed research lab.
-3. Resolve the conflict between historical Part 2 wording (`Medium or below without owner sign-off`) and Part 3 human review with a **proposed** versioned addendum; do not claim adoption without a real decision.
+3. Review the [proposed Part 3 decision-policy addendum v0.1](geo-001-part3-proposed-risk-decision-addendum-v0.1.md). The historical Part 2 rule is preserved; explicit owner review is a proposed Part 3 rule, not adopted enterprise policy.
 4. Distinguish what the source records prove from what the test fixture assumes. Retain original Claude report and attach actual CI job evidence to final assessment.
 5. Obtain the user's explicit merge/publication approval. No merge or publication has occurred.
 
@@ -62,3 +62,10 @@ The earlier closure assessment is a historical snapshot. Subsequent corrective e
 - Neither update establishes authentication of real monitoring, real risk owners, a trusted external configuration registry, or tamper-evident durable receipts. Their **operational assurance status remains qualified**.
 
 The previous assessment's 8/9 classification is retained as a dated finding snapshot; it must not be interpreted as a current production certification or a fresh independent Claude assessment.
+
+
+## Governance-policy reconciliation — December 7, 2026
+
+**Documentation milestone complete (proposal only):** [GEO-001 Part 3 proposed risk-decision addendum v0.1](geo-001-part3-proposed-risk-decision-addendum-v0.1.md) records the direct conflict with Part 2 and separates the two versions without rewriting the Part 2 register or modifying executable policy. A residual score at or below 10 means eligibility for explicit risk-owner review, **not** auto-acceptance. The proposed continuity rule requires current evidence, an unexpired decision and unchanged recorded authorization conditions. Full baseline reapproval/unblocking remains unimplemented after SM-H4 events.
+
+**Disposition gate:** Policy reconciliation is documented, not organizationally approved. This documentary change adds no new adversarial tests and does not resolve qualified external trust assumptions. Previous CI run 47756336437 applies to the earlier code snapshot; documentation-only changes require a new head-commit check before any claim about current-head CI. Keep merge/publication **ON HOLD**.
