@@ -21,6 +21,33 @@ def git(*a):
         return "unavailable"
 
 
+
+def verify_required_tests(cases, manifest, pytest_exit):
+    """Only explicitly listed, fully executed tests can support a pass."""
+    required = manifest["required"]
+    detail = []
+    seen = {dim: {} for dim in required}
+    for case in cases:
+        name = case.get("name", "")
+        base = name.split("[", 1)[0]
+        for dim, tests in required.items():
+            if base not in tests:
+                continue
+            markers = {child.tag for child in case}
+            ok = not markers.intersection({"failure", "error", "skipped"})
+            seen[dim].setdefault(base, []).append(ok)
+            detail.append({"test": name, "result": "pass" if ok else "fail"})
+    summary = {}
+    for dim, tests in required.items():
+        complete = all(
+            len(seen[dim].get(name, [])) == count
+            and all(seen[dim].get(name, []))
+            for name, count in tests.items()
+        )
+        summary[dim] = "pass" if pytest_exit == 0 and complete else "fail"
+    return summary, detail
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--tester", default=os.environ.get("GITHUB_ACTOR", "local-run"))
@@ -32,17 +59,9 @@ def main():
     proc = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "--junitxml", str(ROOT / ".junit.xml")],
                           cwd=ROOT, text=True, capture_output=True)
     import xml.etree.ElementTree as ET
-    cases = ET.parse(ROOT / ".junit.xml").getroot().iter("testcase")
-    results, detail = {"design": [], "implementation": [], "operation": [], "recovery": []}, []
-    for c in cases:
-        name = c.get("name")
-        dim = name.split("_")[1]
-        if dim not in results:
-            continue
-        ok = not any(ch.tag in ("failure", "error") for ch in c)
-        results[dim].append(ok)
-        detail.append({"test": name, "result": "pass" if ok else "fail"})
-    summary = {d: ("pass" if v and all(v) else "fail") for d, v in results.items()}
+    cases = list(ET.parse(ROOT / ".junit.xml").getroot().iter("testcase"))
+    manifest = json.loads((ROOT / "risk_register" / "geo-001-required-tests.json").read_text())
+    summary, detail = verify_required_tests(cases, manifest, proc.returncode)
 
     now = datetime.now(timezone.utc)
     evidence = {
