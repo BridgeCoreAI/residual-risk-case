@@ -1,0 +1,17 @@
+{
+  "policy_id": "GEO-001-RISK-BOUNDARIES",
+  "version": "0.1.0-draft",
+  "scope": "Synthetic GEO-001 research only; not approved enterprise policy",
+  "risk_owner_role": "chief-privacy-officer",
+  "appetite": {"maximum_residual_score_for_review": 10},
+  "tolerance": {"maximum_unauthorized_disclosures_in_test_stream": 0},
+  "capacity": {"maximum_modeled_loss_usd": "250000.00"},
+  "evidence": {"required_dimensions": ["design", "implementation", "operation"], "maximum_age_days": 90},
+  "approval": {"requires_explicit_human_risk_owner_decision": true},
+  "notes": [
+    "Capacity is a fictional scenario threshold, not measured organizational capacity.",
+    "Passing evidence establishes only behavior tested in the synthetic scenario.",
+    "Eligibility for human review does not itself constitute risk acceptance.",
+    "The established Part 2 risk rating and code remain unchanged."
+  ]
+}
