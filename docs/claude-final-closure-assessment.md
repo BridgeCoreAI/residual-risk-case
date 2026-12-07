@@ -1,5 +1,6 @@
 # GEO-001 Part 3 — Final adversarial finding-disposition review
 
+**Finding identifier convention:** **Second-Model Review (SM)** identifies findings originating from Claude's second-model assessment; H = High, M = Medium, L = Low. For example, SM-H1 is the first High-severity finding. SM is an internal tracking prefix, not an industry standard or a designation supplied by Claude.  
 **Review type:** AI-assisted internal closure assessment, **not** Claude sign-off and **not** independent human assurance  
 **Basis:** Original user-provided Claude report dated December 6, 2026 (17 findings; P01–P17 and mutation probes), corrected feature branch, source inspection and GitHub Actions evidence  
 **Research scope:** Deterministic synthetic GEO-001 purpose-gate simulation, fictional loss assumptions, fixture identities, single trusted checkout and configured SQLite ledger  
