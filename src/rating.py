@@ -1,9 +1,9 @@
 """Risk rating helpers. Bands match the infographic: Low 1-5, Medium 6-11, High 12-19, Critical 20-25."""
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 
 BANDS = [(1, 5, "Low"), (6, 11, "Medium"), (12, 19, "High"), (20, 25, "Critical")]
 MAX_EVIDENCE_AGE_DAYS = 90
-REDUCTION_RULE = "Likelihood drops 2 levels (floor 1) only if design, implementation and operation tests all pass and the evidence is under 90 days old. Otherwise residual equals inherent."
+REDUCTION_RULE = "Likelihood drops 2 levels (floor 1) only if design, implementation and operation tests all pass and the evidence is no more than 90 days old. Otherwise residual equals inherent."
 
 
 def band(score: int) -> str:
@@ -29,11 +29,14 @@ def residual(inherent: dict, evidence: dict | None, now: datetime | None = None)
     if evidence:
         results = evidence["results"]
         dims_pass = all(results.get(d) == "pass" for d in ("design", "implementation", "operation"))
-        age = (now - datetime.fromisoformat(evidence["tested_at"])).days
+        tested = datetime.fromisoformat(evidence["tested_at"].replace("Z", "+00:00"))
+        if now.tzinfo is None or tested.tzinfo is None:
+            raise ValueError("timezone-aware evidence and evaluation clocks required")
+        age = now - tested
         if not dims_pass:
             reason = "At least one test dimension failed: residual equals inherent."
-        elif age > MAX_EVIDENCE_AGE_DAYS:
-            reason = f"Evidence is {age} days old (limit {MAX_EVIDENCE_AGE_DAYS}): residual equals inherent."
+        elif age < timedelta(0) or age > timedelta(days=MAX_EVIDENCE_AGE_DAYS):
+            reason = f"Evidence outside {MAX_EVIDENCE_AGE_DAYS}-day freshness window: residual equals inherent."
         else:
             reduce = True
             reason = "All three dimensions passed with current evidence: likelihood reduced by 2 levels."
