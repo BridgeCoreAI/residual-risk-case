@@ -14,11 +14,12 @@ from src.assurance_validation import (
 )
 from src.decision_attestation import fingerprint, sign_claim
 from src.governance_decision import evaluate_documented_scenario
+from src.simulate import run_all, summary as simulation_summary
 
 ROOT = Path(__file__).resolve().parent.parent
 POLICY = json.loads((ROOT / "risk_register/geo-001-governance-policy-draft.json").read_text())
 IMPACT = json.loads((ROOT / "risk_register/geo-001-impact-scenario.json").read_text())
-NOW = datetime(2026, 12, 6, 21, tzinfo=timezone.utc)
+NOW = datetime.now(timezone.utc).replace(microsecond=0)
 PEOPLE = {
     "policy-admin": {"role": "policy-authority", "key": b"fixture-policy-admin-not-secret-ABC123456789"},
     "cpo": {"role": "chief-privacy-officer", "key": b"fixture-cpo-signing-not-secret-ABC123456789"},
@@ -47,7 +48,8 @@ def setup(tmp_path):
         "conditions": {"commit": "a" * 40, "ci_run": "123456", "python": "3.12.3",
                        "environment": "CI"}
     }
-    evidence["simulation"] = {"results": {"gate_on": {"requests": 32, "allowed": 3, "blocked": 29, "leaks": 0, "chain_verified": True}}}
+    evidence["simulation"] = {"results": {"gate_on": simulation_summary(run_all())["gate_on"]}}
+    evidence["operating_context_hash"] = fingerprint(CONTEXT)
     assessment = evaluate_documented_scenario(
         POLICY, {"likelihood": 4, "impact": 5}, evidence,
         observed_leaks=0, impact_scenario=IMPACT, now=NOW,
