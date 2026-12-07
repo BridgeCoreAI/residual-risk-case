@@ -9,10 +9,24 @@ from datetime import datetime, timezone
 import hashlib
 import hmac
 import json
+from functools import wraps
 
 
 class AttestationError(ValueError):
     """The submitted governance attestation is not verifiable."""
+
+
+def _attestation_boundary(function):
+    """Normalize malformed input at public verification boundaries."""
+    @wraps(function)
+    def bounded(*args, **kwargs):
+        try:
+            return function(*args, **kwargs)
+        except AttestationError:
+            raise
+        except (ValueError, TypeError, AttributeError, KeyError, OverflowError, UnicodeError) as exc:
+            raise AttestationError("malformed governance attestation input") from exc
+    return bounded
 
 
 def fingerprint(document):
@@ -26,7 +40,11 @@ def sign_claim(claim, secret):
     """Fixture helper: the trusted caller holds secret outside Git."""
     if not isinstance(secret, bytes) or len(secret) < 32:
         raise AttestationError("signing secret must have at least 32 bytes")
-    mac = hmac.new(secret, fingerprint(claim).encode("ascii"), hashlib.sha256)
+    try:
+        claim_hash = fingerprint(claim)
+    except (ValueError, TypeError, OverflowError) as exc:
+        raise AttestationError("invalid JSON claim") from exc
+    mac = hmac.new(secret, claim_hash.encode("ascii"), hashlib.sha256)
     return {"claim": claim, "mac": mac.hexdigest()}
 
 
@@ -49,13 +67,14 @@ def _timestamp(value):
         raise AttestationError("timestamp required")
     try:
         parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
-    except ValueError as exc:
+    except (ValueError, OverflowError) as exc:
         raise AttestationError("invalid timestamp") from exc
     if parsed.tzinfo is None:
         raise AttestationError("timezone required")
     return parsed.astimezone(timezone.utc)
 
 
+@_attestation_boundary
 def verify_decision(*, policy, assessment, evidence, policy_envelope,
                     approval_envelope, trusted_people, now, consumed_ids):
     """Verify policy provenance + human acceptance of exactly one decision.
