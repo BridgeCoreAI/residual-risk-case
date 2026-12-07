@@ -11,6 +11,7 @@ import hmac
 import json
 import os
 import sqlite3
+from functools import wraps
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -22,6 +23,20 @@ from .decision_attestation import (
 
 class ValidationError(ValueError):
     """Provenance or revalidation check failed."""
+
+
+def _validation_boundary(function):
+    """Normalize untrusted input errors without masking explicit denials."""
+    @wraps(function)
+    def bounded(*args, **kwargs):
+        try:
+            return function(*args, **kwargs)
+        except ValidationError:
+            raise
+        except (AttestationError, ValueError, TypeError, AttributeError, KeyError,
+                OverflowError, UnicodeError) as exc:
+            raise ValidationError("malformed governance validation input") from exc
+    return bounded
 
 
 DEMO_BASELINE_CONTEXT = {
@@ -96,6 +111,7 @@ def validate_research_role_separation(evidence, issuer_envelope,
         raise ValidationError("unrecognized principal in fixture registry") from exc
 
 
+@_validation_boundary
 def validate_evidence_issuer(evidence, envelope, trusted_issuers, now):
     """Verify exact evidence hash and claimed CI coordinates from a trusted fixture."""
     if not isinstance(evidence, dict) or not isinstance(trusted_issuers, dict):
@@ -192,6 +208,7 @@ def recompute_verified_assessment(*, policy, assessment, evidence, inherent,
     return expected
 
 
+@_validation_boundary
 def validate_and_record(*, db_path, policy, assessment, evidence,
                         policy_envelope, approval_envelope, trusted_people,
                         issuer_envelope, trusted_issuers, baseline_context,
@@ -294,6 +311,7 @@ def validate_and_record(*, db_path, policy, assessment, evidence,
     return receipt
 
 
+@_validation_boundary
 def receipt_status(*, db_path, decision_id, current_context):
     """Inspect existing synthetic receipt; never authorize agent execution."""
     if not isinstance(decision_id, str) or not decision_id.strip():
