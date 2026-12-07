@@ -1,3 +1,5 @@
+> **Historical release-gate snapshot (December 6, 2026).** The assessed commit and 86-test evidence below describe the earlier state; they are **not** the latest test count or remediation disposition. Refer to the [current Claude 17-finding tracker](claude-review-all-findings-tracker.md) for updated controls, CI evidence, and research-scope limitations. No independent human approval is implied and the original NO-GO for unqualified assurance publication remains.
+
 # GEO-001 Part 3 — Release Readiness and Human Review Record
 
 **Assessment date:** 2026-12-06 (America/New_York)  
