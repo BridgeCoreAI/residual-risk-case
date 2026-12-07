@@ -30,7 +30,8 @@ def main():
             [sys.executable, "scripts/run_evidence.py", "--out", "probe_evidence"],
             cwd=work, text=True, capture_output=True
         )
-        records = list((work / "probe_evidence").glob("evidence-*.json"))
+        records = [p for p in (work / "probe_evidence").glob("evidence-*.json")
+                   if not p.name.endswith(".manifest.json")]
         if len(records) != 1:
             raise AssertionError("exactly one failed evidence record expected; exit=" + str(result.returncode) + " stdout=" + result.stdout[-2500:] + " stderr=" + result.stderr[-2500:])
         evidence = json.loads(records[0].read_text())
