@@ -9,6 +9,7 @@ database file; it is not a tamper-proof ledger or distributed service.
 """
 import hmac
 import json
+import os
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
@@ -238,10 +239,15 @@ def validate_and_record(*, db_path, policy, assessment, evidence,
     except AttestationError as exc:
         raise ValidationError("decision verification failed: " + str(exc)) from exc
 
+    configured_ledger = os.environ.get("GEO001_LEDGER_PATH")
+    if configured_ledger and Path(configured_ledger).resolve() != Path(db_path).resolve():
+        raise ValidationError("ledger path differs from trusted configured repository")
     if (not isinstance(db_path, (str, Path)) or not str(db_path).strip()
             or str(db_path) == ":memory:" or Path(db_path).is_dir()
             or Path(db_path).suffix != ".sqlite"):
         raise ValidationError("persistent SQLite file path required")
+    if not Path(db_path).parent.is_dir():
+        raise ValidationError("ledger directory must already exist")
     conn = sqlite3.connect(str(db_path), timeout=15)
     try:
         conn.execute("BEGIN IMMEDIATE")
@@ -249,20 +255,24 @@ def validate_and_record(*, db_path, policy, assessment, evidence,
             "CREATE TABLE IF NOT EXISTS decision_receipts ("
             "decision_id TEXT PRIMARY KEY, recorded_at TEXT NOT NULL, "
             "policy_hash TEXT NOT NULL, evidence_hash TEXT NOT NULL, "
-            "context_hash TEXT NOT NULL, issuer TEXT NOT NULL)"
+            "context_hash TEXT NOT NULL, issuer TEXT NOT NULL, "
+            "expires_at TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'active')"
         )
         conn.execute(
             "INSERT INTO decision_receipts "
-            "(decision_id, recorded_at, policy_hash, evidence_hash, context_hash, issuer) "
-            "VALUES (?, ?, ?, ?, ?, ?)",
+            "(decision_id, recorded_at, policy_hash, evidence_hash, context_hash, issuer, expires_at, status) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             (receipt["decision_id"], receipt["recorded_at"],
              receipt["signed_policy_hash"], receipt["evidence_hash"],
-             fingerprint(current_context), provenance["issuer"])
+             fingerprint(current_context), provenance["issuer"],
+             approval_envelope["claim"]["expires_at"], "active")
         )
         conn.commit()
     except sqlite3.IntegrityError as exc:
         conn.rollback()
-        raise ValidationError("replayed decision identifier") from exc
+        if "UNIQUE constraint failed: decision_receipts.decision_id" in str(exc):
+            raise ValidationError("replayed decision identifier") from exc
+        raise ValidationError("receipt storage integrity failure") from exc
     except Exception:
         conn.rollback()
         raise
