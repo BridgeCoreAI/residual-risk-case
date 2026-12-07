@@ -14,6 +14,7 @@ Rules enforced here:
 Simulated: the reviewer is a role name passed in, not an authenticated identity.
 """
 import hashlib
+import inspect
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -74,6 +75,10 @@ class Recovery:
             raise RecoveryError(f"cannot retest from {self.state}")
         if sha256_file(corrected_source) != self.corrected_sha:
             raise RecoveryError("wrong version: source differs from the recorded corrected version")
+        source = Path(corrected_source).resolve()
+        gate_implementation = Path(inspect.getfile(gate.__class__)).resolve()
+        if source != gate_implementation or source.suffix != ".py":
+            raise RecoveryError("corrected source not bound to supplied gate implementation")
         if stream_size != CLAIM["stream_size"]:
             raise RecoveryError("wrong condition: retest must use the recorded stream")
         if not regression_passed:
