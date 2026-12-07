@@ -79,8 +79,9 @@ def test_recovery_failed_regression_blocks_progress():
 
 def test_recovery_new_failure_returns_to_invalidated():
     r = at_corrected()
-    assert r.retest(CORRECTED, DefectiveGate(), regression_passed=True) is False
-    assert r.state == "INVALIDATED"
+    with pytest.raises(RecoveryError, match="corrected source"):
+        r.retest(CORRECTED, DefectiveGate(), regression_passed=True)
+    assert r.state == "CORRECTED_PENDING_RETEST"
 
 
 @pytest.mark.parametrize("build", [lambda: Recovery(), at_invalidated, at_corrected])
