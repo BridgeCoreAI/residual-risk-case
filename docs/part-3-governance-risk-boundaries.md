@@ -187,3 +187,66 @@ particular forged, replayed, expired or mismatched signed claims under its
 trusted-key and single-process assumptions. We may **not** claim
 production risk-owner authentication, enforcement against an internal
 administrator, verified policy authority, or enterprise-ready risk acceptance.
+
+
+## Iteration 4 — Evidence provenance, persistent replay, and revalidation
+
+New module: `src/assurance_validation.py`; new test suite:
+`tests/test_assurance_validation.py` (16 tests).
+
+### Evidence provenance (research fixture)
+
+A test-only `evidence-issuer` HMAC envelope binds the complete synthetic
+evidence JSON digest to the claimed commit, CI run ID, Python version,
+and scenario. It checks these values against the evidence's own recorded
+conditions and requires a claimed CI environment. Alterations invalidate
+the envelope.
+
+**Crucial trust boundary:** This proves consistency with a key controlled by
+the fixture, not that GitHub Actions produced the results. An attacker with
+the fixture key or control of both the source and its reported CI conditions
+can create a consistent false claim. Real provenance requires trustworthy CI
+issuer identity (for example externally verified OIDC provenance), immutable
+artifact references, key custody, and independently verifiable job identity.
+No such real-world integration is claimed here.
+
+### Persistent replay protection
+
+A local SQLite table uses `decision_id TEXT PRIMARY KEY` and an
+`INSERT` inside a `BEGIN IMMEDIATE` transaction. Reuse of the same
+decision ID from another connection is rejected, and tests submit two
+concurrent attempts to the same database. This covers atomic uniqueness
+for a shared, writable SQLite file under the test conditions.
+
+It does not provide tamper-evident audit history, disaster recovery,
+multi-region replay control, or attacker-resistant local filesystem
+permissions. It also does not prove correct behavior under every
+SQLite failure mode or across unrelated database instances.
+
+### Change-triggered revalidation
+
+Baseline and current operating contexts compare six fields:
+`model_version`, `data_sources`, `agent_permissions`,
+`tool_integrations`, `use_case`, and `control_version`.
+Any changed or missing required field causes failure closed and
+requires a new assessment. Approvals are additionally bound to
+the operating-context digest. No execution action is authorized.
+
+The comparison is exact structured equality, not an enterprise
+asset inventory or continuous model-monitoring service. Trust in the
+supplied baseline and current state remains an external precondition.
+
+### Publication and acceptance criteria
+
+- Run all Part 3 suites explicitly in CI on Python 3.10 and 3.12.
+- Inspect the workflow conclusion at the latest branch SHA, not an
+  earlier green run.
+- Check that failed provenance, altered context and replay attempts
+  do not create approval records.
+- Ensure existing Part 2 tests and evidence/recovery workflows still pass.
+- Perform independent review before merging or describing these
+  synthetic checks as production-grade safeguards.
+
+This extension can support a practitioner discussion about **how to
+test governance decisions**, not the claim that a real organization
+has adopted, approved, or operationally enforced these policies.
