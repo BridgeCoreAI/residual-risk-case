@@ -8,6 +8,7 @@ SQLite enforces unique decision IDs atomically across processes using the same
 database file; it is not a tamper-proof ledger or distributed service.
 """
 import hmac
+import json
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
@@ -35,6 +36,63 @@ REVALIDATION_FIELDS = (
     "model_version", "data_sources", "agent_permissions",
     "tool_integrations", "use_case", "control_version"
 )
+
+
+
+def reviewed_research_references():
+    """Pin demonstrator reference inputs to controlled repo files, not caller hashes."""
+    root = Path(__file__).resolve().parent.parent / "risk_register"
+    register = json.loads((root / "geo-001.json").read_text())
+    policy = json.loads((root / "geo-001-governance-policy-draft.json").read_text())
+    impact = json.loads((root / "geo-001-impact-scenario.json").read_text())
+    inherent = {key: register["inherent"][key] for key in ("likelihood", "impact")}
+    return policy, inherent, impact
+
+
+def validate_research_policy(policy):
+    """Enforce strict synthetic boundary; signed policy cannot widen the lab."""
+    from decimal import Decimal, InvalidOperation
+    reference, _, _ = reviewed_research_references()
+    if fingerprint(policy) != fingerprint(reference):
+        raise ValidationError("policy differs from reviewed research registry")
+    try:
+        score = policy["appetite"]["maximum_residual_score_for_review"]
+        leaks = policy["tolerance"]["maximum_unauthorized_disclosures_in_test_stream"]
+        days = policy["evidence"]["maximum_age_days"]
+        capacity = Decimal(str(policy["capacity"]["maximum_modeled_loss_usd"]))
+        role = policy["risk_owner_role"]
+        if (type(score) is not int or not 1 <= score <= 10
+                or type(leaks) is not int or leaks != 0
+                or type(days) is not int or not 0 <= days <= 90
+                or not capacity.is_finite() or not 0 <= capacity <= 250000
+                or not isinstance(role, str) or not role.strip()):
+            raise ValueError("out of policy boundary")
+    except (KeyError, TypeError, ValueError, InvalidOperation) as exc:
+        raise ValidationError("research policy exceeds approved demonstration ceilings") from exc
+
+
+def validate_research_role_separation(evidence, issuer_envelope,
+                                      approval_envelope, policy_envelope,
+                                      trusted_people, trusted_issuers):
+    """Fixture keys and identities must be pairwise distinct across four duties."""
+    try:
+        ids = [policy_envelope["claim"]["signed_by"],
+               approval_envelope["claim"]["signed_by"],
+               evidence["tested_by"], issuer_envelope["claim"]["signed_by"]]
+        normalized = [principal.strip().casefold() for principal in ids]
+        if any(not name for name in normalized) or len(set(normalized)) != 4:
+            raise ValidationError("role separation identity overlap")
+        actors = [trusted_people[ids[0]], trusted_people[ids[1]],
+                  trusted_people[ids[2]], trusted_issuers[ids[3]]]
+        if actors[2].get("role") != "evidence-producer":
+            raise ValidationError("evidence producer role required")
+        keys = [actor["key"] for actor in actors]
+        if any(not isinstance(key, bytes) or len(key) < 32 for key in keys):
+            raise ValidationError("invalid fixture role key")
+        if len(set(keys)) != 4:
+            raise ValidationError("role separation key overlap")
+    except (KeyError, TypeError, AttributeError) as exc:
+        raise ValidationError("unrecognized principal in fixture registry") from exc
 
 
 def validate_evidence_issuer(evidence, envelope, trusted_issuers, now):
@@ -97,9 +155,12 @@ def recompute_verified_assessment(*, policy, assessment, evidence, inherent,
     Trusted hashes MUST be supplied from an independent, access-controlled
     baseline. Computing them from attacker input is not security.
     """
-    if fingerprint(inherent) != trusted_inherent_hash:
+    _, baseline_inherent, baseline_impact = reviewed_research_references()
+    if (fingerprint(inherent) != fingerprint(baseline_inherent)
+            or trusted_inherent_hash != fingerprint(baseline_inherent)):
         raise ValidationError("registered inherent risk mismatch")
-    if fingerprint(impact_scenario) != trusted_impact_hash:
+    if (fingerprint(impact_scenario) != fingerprint(baseline_impact)
+            or trusted_impact_hash != fingerprint(baseline_impact)):
         raise ValidationError("registered impact scenario mismatch")
     try:
         # Re-execute the deterministic stream with the current checked-out
@@ -137,6 +198,10 @@ def validate_and_record(*, db_path, policy, assessment, evidence,
     and proposed state from separately trusted systems in real deployments.
     Transaction protects uniqueness on one shared local SQLite database only.
     """
+    validate_research_policy(policy)
+    validate_research_role_separation(evidence, issuer_envelope,
+                                      approval_envelope, policy_envelope,
+                                      trusted_people, trusted_issuers)
     # In the synthetic case the baseline is pinned in reviewed code rather
     # than taken from the caller's own current context. Production would
     # require an independently trusted historical configuration registry.
@@ -173,7 +238,9 @@ def validate_and_record(*, db_path, policy, assessment, evidence,
     except AttestationError as exc:
         raise ValidationError("decision verification failed: " + str(exc)) from exc
 
-    if not isinstance(db_path, (str, Path)) or str(db_path) == ":memory:":
+    if (not isinstance(db_path, (str, Path)) or not str(db_path).strip()
+            or str(db_path) == ":memory:" or Path(db_path).is_dir()
+            or Path(db_path).suffix != ".sqlite"):
         raise ValidationError("persistent SQLite file path required")
     conn = sqlite3.connect(str(db_path), timeout=15)
     try:
