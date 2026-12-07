@@ -1,3 +1,5 @@
+> **Historical findings snapshot — not current control status.** This document records the initial internal review and expected-failure (`xfail`) tests *as they existed at that time*. Those three probes were later converted into required passing regressions. The current 17-finding remediation and outstanding assurance limitations are tracked in [Claude findings tracker](claude-review-all-findings-tracker.md). Do not interpret this historical NO-GO and xfail narrative as the latest CI result. The reviewer was an AI assistant, not an independent human auditor.
+
 # Part 3 — Independent-style technical review (internal, draft)
 
 **Review date:** 2026-12-06 (America/New_York)  
