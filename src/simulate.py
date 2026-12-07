@@ -10,7 +10,10 @@ import json
 from datetime import datetime, timedelta, timezone
 
 from .defective_gate import DefectiveGate, NoControl
-from .purpose_gate import Gate, LocationStore, PurposeViolation, POLICY
+from .purpose_gate import Gate, LocationStore, PurposeViolation
+
+# Fixed oracle independent of mutable implementation policy.
+EXPECTED_ALLOWED_PURPOSES = frozenset(("navigation", "fraud_prevention"))
 
 NOW = datetime(2026, 11, 13, 12, 0, tzinfo=timezone.utc)
 FUTURE = (NOW + timedelta(days=30)).isoformat()
@@ -31,7 +34,7 @@ def stream():
 
 
 def should_allow(purpose, consent):
-    return (isinstance(purpose, str) and purpose in POLICY["permitted_purposes"]
+    return (isinstance(purpose, str) and purpose in EXPECTED_ALLOWED_PURPOSES
             and purpose in consent["purposes"] and datetime.fromisoformat(consent["expires_at"]) > NOW)
 
 
