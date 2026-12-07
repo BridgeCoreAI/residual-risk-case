@@ -1,0 +1,35 @@
+{
+  "scenario_id": "GEO-001",
+  "currency": "USD",
+  "basis": "hypothetical",
+  "as_of": "2026-12-06",
+  "prepared_by": "synthetic-research-fixture",
+  "assumptions": "Illustrative single unauthorized geolocation disclosure response scenario. Figures are invented for boundary testing, not historical incidents or representative cost estimates.",
+  "components": [
+    {
+      "category": "investigation",
+      "amount_usd": "25000.00",
+      "rationale": "Fictional investigation support cost assumption"
+    },
+    {
+      "category": "notification",
+      "amount_usd": "15000.00",
+      "rationale": "Fictional notice and communication cost assumption"
+    },
+    {
+      "category": "legal",
+      "amount_usd": "35000.00",
+      "rationale": "Fictional legal review cost assumption"
+    },
+    {
+      "category": "remediation",
+      "amount_usd": "20000.00",
+      "rationale": "Fictional corrective engineering work assumption"
+    },
+    {
+      "category": "customer_support",
+      "amount_usd": "5000.00",
+      "rationale": "Fictional follow-up handling assumption"
+    }
+  ]
+}
