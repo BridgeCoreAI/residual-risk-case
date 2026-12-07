@@ -36,6 +36,8 @@ def _validate_signed(envelope, secret):
     claim, tag = envelope["claim"], envelope["mac"]
     if not isinstance(claim, dict) or not isinstance(tag, str):
         raise AttestationError("invalid claim or authentication tag")
+    if len(tag) != 64 or any(ch not in "0123456789abcdef" for ch in tag):
+        raise AttestationError("malformed authentication tag")
     expected = sign_claim(claim, secret)["mac"]
     if not hmac.compare_digest(tag, expected):
         raise AttestationError("signature mismatch")
@@ -83,13 +85,21 @@ def verify_decision(*, policy, assessment, evidence, policy_envelope,
     except (KeyError, TypeError) as exc:
         raise AttestationError("unrecognized signer") from exc
 
+    role = policy.get("risk_owner_role")
+    if not isinstance(role, str) or not role.strip():
+        raise AttestationError("designated risk owner role required")
     if p_actor.get("role") != "policy-authority":
         raise AttestationError("policy attestation requires policy authority")
-    if r_actor.get("role") != policy.get("risk_owner_role"):
+    if r_actor.get("role") != role:
         raise AttestationError("acceptance requires designated risk owner")
+    if p_actor.get("key") == r_actor.get("key"):
+        raise AttestationError("policy authority and risk owner cannot share fixture key")
     if policy_signer == risk_signer:
         raise AttestationError("policy signer and risk owner must differ")
-    if risk_signer == evidence.get("tested_by"):
+    tester = evidence.get("tested_by")
+    if not isinstance(tester, str) or not tester.strip():
+        raise AttestationError("authenticated evidence producer identifier required")
+    if risk_signer.strip().casefold() == tester.strip().casefold():
         raise AttestationError("risk owner cannot approve own test evidence")
 
     p = _validate_signed(policy_envelope, p_actor["key"])
