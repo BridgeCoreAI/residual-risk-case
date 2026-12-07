@@ -15,6 +15,8 @@ Simulated: the reviewer is a role name passed in, not an authenticated identity.
 """
 import hashlib
 import inspect
+import sys
+import types
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -84,7 +86,22 @@ class Recovery:
         if not regression_passed:
             self._log("retest_blocked_regression_failed")
             return False
-        result = run(gate)
+        # Execute the EXACT bytes whose SHA256 was approved, not a preloaded
+        # Gate object supplied by the caller. Source is a trusted local .py
+        # fixture; external repositories must not be loaded this way.
+        source_bytes = source.read_bytes()
+        if hashlib.sha256(source_bytes).hexdigest() != self.corrected_sha:
+            raise RecoveryError("corrected source changed before execution")
+        module_name = "_geo001_verified_recovery_gate"
+        module = types.ModuleType(module_name)
+        module.__file__ = str(source)
+        sys.modules[module_name] = module
+        try:
+            exec(compile(source_bytes, str(source), "exec"), module.__dict__)
+            verified_gate = module.Gate()
+            result = run(verified_gate)
+        finally:
+            sys.modules.pop(module_name, None)
         if result["leaks"] or result["over_blocks"]:
             self.state = "INVALIDATED"
             self._log("retest_failed_new_failure", leaks=result["leaks"], over_blocks=result["over_blocks"])
