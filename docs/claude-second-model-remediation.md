@@ -3,6 +3,7 @@
 # GEO-001 Part 3 — Claude second-model remediation record
 
 **Date:** 2026-12-06 (Eastern Time)  
+**Identifier convention:** **Second-Model Review (SM)** denotes findings from Claude's AI-assisted code review; H = High, M = Medium, L = Low. The SM prefix is our internal tracking convention.  
 **Source:** `GEO-001_Part3_Second_Model_Technical_Review.md`, Claude second-model review of commit `57f2c480` and supplied adversarial scripts.  
 **Scope:** Synthetic research only; not independently audited, externally authenticated, or certified.  
 **Branch:** `feature/part-3-risk-boundaries`. `main` and publication remain unchanged.
