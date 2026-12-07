@@ -1,7 +1,9 @@
 """Validate evidence manifests from this CI checkout. Not external provenance."""
 import glob
 import subprocess
+import sys
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from src.evidence_provenance import verify_artifact
 
 
