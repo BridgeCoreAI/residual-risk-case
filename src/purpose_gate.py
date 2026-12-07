@@ -5,6 +5,7 @@ the user's consent covers that purpose, and the consent has not expired.
 Every decision is logged so operation can be evidenced.
 """
 from dataclasses import dataclass, field
+from copy import deepcopy
 from datetime import datetime, timezone
 
 POLICY = {
@@ -19,7 +20,7 @@ class PurposeViolation(Exception):
 
 @dataclass
 class Gate:
-    policy: dict = field(default_factory=lambda: dict(POLICY))
+    policy: dict = field(default_factory=lambda: deepcopy(POLICY))
     log: list = field(default_factory=list)
 
     def decide(self, purpose, consent: dict, now: datetime | None = None) -> bool:
