@@ -166,12 +166,16 @@ def recompute_verified_assessment(*, policy, assessment, evidence, inherent,
     try:
         # Re-execute the deterministic stream with the current checked-out
         # control implementation and an oracle independent of Gate.policy.
-        from .simulate import run_all, summary as summarize_simulation
+        from .simulate import (run_all, summary as summarize_simulation,
+                               EXPECTED_GATE_CHAIN_HEAD)
         gate = evidence["simulation"]["results"]["gate_on"]
         actual = summarize_simulation(run_all())["gate_on"]
         if gate != actual:
             raise ValueError("signed simulation differs from independently replayed stream")
-        if actual["requests"] != 32 or actual["chain_verified"] is not True:
+        if (actual["requests"] != 32 or actual["chain_verified"] is not True
+                or actual["chain_head"] != EXPECTED_GATE_CHAIN_HEAD
+                or actual["allowed"] != 3 or actual["blocked"] != 29
+                or actual["leaks"] != 0 or actual["over_blocks"] != 0):
             raise ValueError("invalid local simulation replay")
         leaks = actual["leaks"]
         expected = evaluate_documented_scenario(
