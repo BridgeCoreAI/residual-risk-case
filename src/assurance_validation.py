@@ -286,3 +286,50 @@ def validate_and_record(*, db_path, policy, assessment, evidence,
         "not a real GitHub OIDC or authenticated identity integration."
     )
     return receipt
+
+
+def receipt_status(*, db_path, decision_id, current_context):
+    """Inspect existing synthetic receipt; never authorize agent execution."""
+    if not isinstance(decision_id, str) or not decision_id.strip():
+        raise ValidationError("decision identifier required")
+    if (not isinstance(db_path, (str, Path)) or not str(db_path).strip()
+            or str(db_path) == ":memory:" or not Path(db_path).is_file()):
+        raise ValidationError("existing ledger file required")
+    configured = os.environ.get("GEO001_LEDGER_PATH")
+    if configured and Path(configured).resolve() != Path(db_path).resolve():
+        raise ValidationError("ledger path differs from configured repository")
+    with sqlite3.connect(f"file:{Path(db_path).resolve()}?mode=ro", uri=True) as con:
+        found = con.execute(
+            "SELECT expires_at, context_hash, status FROM decision_receipts "
+            "WHERE decision_id=?", (decision_id,)
+        ).fetchone()
+    if not found:
+        return "NOT_FOUND"
+    expiry, stored_context, state = found
+    if state != "active":
+        return "REVOKED"
+    if _timestamp(expiry) <= datetime.now(timezone.utc):
+        return "EXPIRED"
+    if (fingerprint(current_context) != stored_context
+            or revalidation_required(DEMO_BASELINE_CONTEXT, current_context)):
+        return "REVALIDATION_REQUIRED"
+    return "CURRENT_SYNTHETIC_RECEIPT_ONLY"
+
+
+def revoke_receipt(*, db_path, decision_id, authorized_fixture=False):
+    """Test-only revocation; real caller identity is not authenticated."""
+    if authorized_fixture is not True:
+        raise ValidationError("authenticated revocation authority required")
+    configured = os.environ.get("GEO001_LEDGER_PATH")
+    if configured and Path(configured).resolve() != Path(db_path).resolve():
+        raise ValidationError("ledger path differs from configured repository")
+    if not Path(db_path).is_file():
+        raise ValidationError("existing ledger file required")
+    with sqlite3.connect(str(db_path), timeout=15) as con:
+        updated = con.execute(
+            "UPDATE decision_receipts SET status='revoked' WHERE decision_id=?",
+            (decision_id,)
+        )
+        if updated.rowcount != 1:
+            raise ValidationError("decision does not exist")
+    return "REVOKED_SYNTHETIC_RECEIPT"
