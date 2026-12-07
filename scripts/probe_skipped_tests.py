@@ -32,7 +32,7 @@ def main():
         )
         records = list((work / "probe_evidence").glob("evidence-*.json"))
         if len(records) != 1:
-            raise AssertionError("exactly one failed evidence record expected: " + result.stderr[-1500:])
+            raise AssertionError("exactly one failed evidence record expected; exit=" + str(result.returncode) + " stdout=" + result.stdout[-2500:] + " stderr=" + result.stderr[-2500:])
         evidence = json.loads(records[0].read_text())
         assert result.returncode != 0, "skipped required operation tests were accepted"
         assert evidence["results"]["operation"] == "fail"
