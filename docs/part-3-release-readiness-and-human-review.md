@@ -3,6 +3,7 @@
 # GEO-001 Part 3 — Release Readiness and Human Review Record
 
 **Assessment date:** 2026-12-06 (America/New_York)  
+**Finding identifier convention:** **Second-Model Review (SM)** refers to Claude's later AI-assisted findings; H = High, M = Medium, L = Low. This prefix is internal to our tracking.  
 **Assessment type:** Assistant-led technical and governance readiness assessment (NOT an independent human review)  
 **Status:** **CONDITIONAL / NO-GO for merge and assurance publication**  
 **Source branch:** `feature/part-3-risk-boundaries`  
