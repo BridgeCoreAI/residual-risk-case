@@ -1,0 +1,41 @@
+{
+  "version": "1.0-research",
+  "required": {
+    "design": {
+      "test_design_policy_names_data_class_and_purposes": 1,
+      "test_design_marketing_is_not_a_permitted_purpose": 1,
+      "test_design_default_is_deny": 1
+    },
+    "implementation": {
+      "test_implementation_read_calls_gate": 1,
+      "test_implementation_no_public_path_to_raw_records": 1,
+      "test_implementation_gate_uses_exact_match": 1
+    },
+    "operation": {
+      "test_operation_permitted_purpose_allowed": 1,
+      "test_operation_use_beyond_permitted_purpose_blocked": 3,
+      "test_operation_missing_or_spoofed_purpose_blocked": 6,
+      "test_operation_expired_consent_blocked": 1,
+      "test_operation_no_consent_for_purpose_blocked": 1,
+      "test_operation_every_decision_is_logged": 1,
+      "test_operation_sim_stream_is_fixed_and_mixed": 1,
+      "test_operation_sim_gate_on_has_zero_leaks_and_no_over_blocks": 1,
+      "test_operation_sim_defective_fixture_leaks": 1,
+      "test_operation_sim_no_control_leaks_everything_it_should_refuse": 1,
+      "test_operation_sim_chain_verifies_and_detects_tampering": 1,
+      "test_operation_sim_is_deterministic": 1
+    },
+    "recovery": {
+      "test_recovery_full_sequence_reaches_bounded_restore": 1,
+      "test_recovery_ledger_chain_verifies_and_detects_tampering": 1,
+      "test_recovery_no_leak_means_no_invalidation": 1,
+      "test_recovery_identical_source_is_not_a_correction": 1,
+      "test_recovery_wrong_version_blocks_retest": 1,
+      "test_recovery_wrong_condition_blocks_retest": 1,
+      "test_recovery_failed_regression_blocks_progress": 1,
+      "test_recovery_new_failure_returns_to_invalidated": 1,
+      "test_recovery_premature_restoration_refused": 3,
+      "test_recovery_wrong_reviewer_refused": 1
+    }
+  }
+}
