@@ -12,6 +12,7 @@ import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 
+from .governance_decision import evaluate_documented_scenario
 from .decision_attestation import (
     AttestationError, _timestamp, _validate_signed, fingerprint, verify_decision
 )
@@ -78,10 +79,47 @@ def revalidation_required(baseline, current):
     return changed
 
 
+
+def recompute_verified_assessment(*, policy, assessment, evidence, inherent,
+                                  impact_scenario, now,
+                                  trusted_inherent_hash, trusted_impact_hash):
+    """Derive all fields from issuer-bound evidence and pinned research inputs.
+
+    Trusted hashes MUST be supplied from an independent, access-controlled
+    baseline. Computing them from attacker input is not security.
+    """
+    if fingerprint(inherent) != trusted_inherent_hash:
+        raise ValidationError("registered inherent risk mismatch")
+    if fingerprint(impact_scenario) != trusted_impact_hash:
+        raise ValidationError("registered impact scenario mismatch")
+    try:
+        gate = evidence["simulation"]["results"]["gate_on"]
+        leaks, requests = gate["leaks"], gate["requests"]
+        blocked, allowed = gate["blocked"], gate["allowed"]
+        if (type(leaks) is not int or type(requests) is not int
+                or type(blocked) is not int or type(allowed) is not int
+                or requests != 32 or allowed + blocked != requests
+                or not (0 <= leaks <= requests) or gate.get("chain_verified") is not True):
+            raise ValueError("inconsistent synthetic gate counters")
+        expected = evaluate_documented_scenario(
+            policy, inherent, evidence,
+            observed_leaks=leaks, impact_scenario=impact_scenario,
+            now=now, expected_policy_sha256=fingerprint(policy)
+        )
+    except (KeyError, TypeError, ValueError) as exc:
+        raise ValidationError("missing or invalid signed simulation evidence") from exc
+    if fingerprint(assessment) != fingerprint(expected):
+        raise ValidationError("assessment differs from independently recalculated decision")
+    if expected["decision"] != "ELIGIBLE_FOR_HUMAN_REVIEW":
+        raise ValidationError("recomputed decision is not eligible for review")
+    return expected
+
+
 def validate_and_record(*, db_path, policy, assessment, evidence,
                         policy_envelope, approval_envelope, trusted_people,
                         issuer_envelope, trusted_issuers, baseline_context,
-                        current_context, now):
+                        current_context, now, registered_inherent, registered_impact,
+                        trusted_inherent_hash, trusted_impact_hash):
     """Check issuer/operating context and record one *synthetic* risk decision.
 
     Callers must source the baseline context, identity registry, issuer keys,
@@ -90,6 +128,11 @@ def validate_and_record(*, db_path, policy, assessment, evidence,
     """
     provenance = validate_evidence_issuer(
         evidence, issuer_envelope, trusted_issuers, now)
+    recompute_verified_assessment(
+        policy=policy, assessment=assessment, evidence=evidence,
+        inherent=registered_inherent, impact_scenario=registered_impact,
+        now=now, trusted_inherent_hash=trusted_inherent_hash,
+        trusted_impact_hash=trusted_impact_hash)
     changes = revalidation_required(baseline_context, current_context)
     if changes:
         raise ValidationError("revalidation_required: " + ",".join(changes))
