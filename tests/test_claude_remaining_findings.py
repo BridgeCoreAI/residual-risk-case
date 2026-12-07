@@ -194,3 +194,33 @@ def test_m8_wrong_source_commit_is_rejected(tmp_path):
     }))
     with pytest.raises(EvidenceArtifactError, match="commit"):
         verify_artifact(file, manifest, expected_commit="a" * 40, control_source=source)
+
+
+def test_m7_retest_executes_recorded_source_not_preloaded_monkeypatch(monkeypatch):
+    """Preloaded Gate object may be patched; retest must use hashed source bytes."""
+    recovery = Recovery()
+    recovery.invalidate("src/defective_gate.py", DefectiveGate())
+    recovery.record_correction("src/purpose_gate.py")
+    local = Gate()
+    monkeypatch.setattr(Gate, "decide", lambda self, *args: True)
+    # The supplied instance now behaves incorrectly, but recorded bytes
+    # from src/purpose_gate.py are reloaded and retested instead.
+    assert recovery.retest("src/purpose_gate.py", local, regression_passed=True) is True
+
+
+def test_l3_rewritten_chain_cannot_match_reviewed_golden_head():
+    from src.simulate import run, chain, verify_chain, EXPECTED_GATE_CHAIN_HEAD
+    original = run(Gate())["log"]
+    modified = [{k: v for k, v in e.items() if k not in ("prev", "hash")}
+                for e in original]
+    modified[0]["allowed"] = not modified[0]["allowed"]
+    forged = chain(modified)
+    assert verify_chain(forged)
+    assert not verify_chain(forged, expected_head=EXPECTED_GATE_CHAIN_HEAD)
+
+
+def test_m2_missing_authoritative_ledger_configuration_rejected(tmp_path, monkeypatch):
+    args = setup(tmp_path)
+    monkeypatch.delenv("GEO001_LEDGER_PATH")
+    with pytest.raises(ValidationError, match="configured ledger"):
+        validate_and_record(**args)
