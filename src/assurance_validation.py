@@ -240,7 +240,9 @@ def validate_and_record(*, db_path, policy, assessment, evidence,
         raise ValidationError("decision verification failed: " + str(exc)) from exc
 
     configured_ledger = os.environ.get("GEO001_LEDGER_PATH")
-    if configured_ledger and Path(configured_ledger).resolve() != Path(db_path).resolve():
+    if not configured_ledger:
+        raise ValidationError("trusted configured ledger path required")
+    if Path(configured_ledger).resolve() != Path(db_path).resolve():
         raise ValidationError("ledger path differs from trusted configured repository")
     if (not isinstance(db_path, (str, Path)) or not str(db_path).strip()
             or str(db_path) == ":memory:" or Path(db_path).is_dir()
@@ -296,7 +298,7 @@ def receipt_status(*, db_path, decision_id, current_context):
             or str(db_path) == ":memory:" or not Path(db_path).is_file()):
         raise ValidationError("existing ledger file required")
     configured = os.environ.get("GEO001_LEDGER_PATH")
-    if configured and Path(configured).resolve() != Path(db_path).resolve():
+    if not configured or Path(configured).resolve() != Path(db_path).resolve():
         raise ValidationError("ledger path differs from configured repository")
     with sqlite3.connect(f"file:{Path(db_path).resolve()}?mode=ro", uri=True) as con:
         found = con.execute(
