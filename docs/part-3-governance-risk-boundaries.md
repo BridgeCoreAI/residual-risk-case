@@ -127,3 +127,63 @@ risk-owner authority; provide a real evidence-binding interface; address
 policy change triggers and decision replay; examine alternative loss estimates
 and uncertainty rather than treating the fictional USD 100,000 as predictive;
 clarify Part 2's 90-day boundary as part of versioned policy governance.
+
+
+## Iteration 3 — Synthetic approval provenance and authority verification
+
+**Scope:** This is a bounded authorization-integrity test fixture, not a
+deployment of enterprise IAM, digital identity, or production risk acceptance.
+
+### Mechanism
+
+`src/decision_attestation.py` provides a deterministic HMAC-SHA256
+demonstrator. The test harness injects separate 32+ byte secrets for a
+`policy-authority` and a `chief-privacy-officer` risk owner. No secrets or
+actual user credentials are stored in the repository. Attestations cover:
+
+- the canonical JSON SHA-256 of the exact policy/version,
+- the exact tested scenario, governance assessment, and evidence hashes,
+- named policy authority and risk-owner fixture identities,
+- an explicit decision ID, rationale, issue/expiry timestamps,
+- the fact that the evaluation remains review-eligible with no unresolved violations.
+
+Verification rejects incorrect HMAC tags, wrong signer roles, mixed scenario or
+policy versions, modified assessment/evidence, future/expired claims, reused
+decision IDs (within a provided in-memory set), self-review of test results,
+and prior assessments not bound to the current evaluation clock.
+
+Success returns `RECORDED_SYNTHETIC_RISK_ACCEPTANCE` and
+`execution_authorized=false`; the module never performs agent tool access.
+
+### Trust assumptions and limitations
+
+- A verified HMAC proves knowledge of a shared test secret, **not** that a
+  human acted. Actual risk-owner identity, multi-factor authentication,
+  separation of duties, key custody, and organizational approval are **not**
+  established by these tests.
+- A production verifier needs an independently trusted identity/role registry,
+  securely held signing material or an external signature service, active-key
+  status and revocation, and a controlled delegation/approval process.
+- Replay checking currently receives a Python set; this is not durable,
+  transactional, or safe across processes. Production approval replay defense
+  needs an atomic persistent ledger and concurrency testing.
+- A synthetic approval can be recorded only for an eligible risk decision.
+  Even that receipt does **not** authorize a geolocation read.
+- Evidence is bound by digest, but provenance of the original test runner is
+  not authenticated. This requires an independently trusted CI/evidence issuer.
+- A policy digest, even with an HMAC envelope, does not itself establish
+  approval by the organization's actual policy authority.
+- The verifier requires a fresh assessment at its evaluation clock; this
+  intentionally conservative research constraint does not establish an
+  operational grace period or formal risk acceptance validity interval.
+
+### Adversarial evidence
+
+`tests/test_decision_attestation.py` adds 18 negative/positive tests and is
+explicitly part of the Python 3.10/3.12 CI validation command.
+
+**Publication claim boundary:** We may say the test harness detects these
+particular forged, replayed, expired or mismatched signed claims under its
+trusted-key and single-process assumptions. We may **not** claim
+production risk-owner authentication, enforcement against an internal
+administrator, verified policy authority, or enterprise-ready risk acceptance.
