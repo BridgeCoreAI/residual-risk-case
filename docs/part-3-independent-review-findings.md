@@ -125,3 +125,54 @@ a strictly-less-than change and regression-test it.
 **Scope limitation:** These findings are based on code inspection and synthetic
 fixtures. No exploitation of a production AI system, external CI provider,
 or real organization has been performed.
+
+
+## Remediation update — December 6, 2026 (Eastern Time)
+
+**Engineering remediation of IR-01, IR-02, and IR-03: provisionally complete.**
+The original three `xfail` probes were converted to ordinary mandatory
+regression assertions. Ten additional mutation tests were added in
+`tests/test_remediation_regressions.py`.
+
+Implementation: `src/assurance_validation.py` now calls
+`recompute_verified_assessment()` before approving or storing a decision.
+The function independently re-evaluates the submitted assessment using:
+
+- a registered inherent-risk rating matched against an externally supplied
+  expected reference digest;
+- a registered hypothetical impact input matched against an expected digest,
+  with cost components recalculated by `estimate_impact()`;
+- zero-or-positive unauthorized reads derived from the
+  `evidence.simulation.results.gate_on` record, requiring 32 requests,
+  consistent allowed/blocked counts, and `chain_verified=true`;
+- the tested policy, evidence freshness and existing GEO-001 residual-risk
+  reduction logic. Every field in the resulting assessment is compared to
+  the submitted record before the signed approval can be recorded.
+
+**Validation:** CI run
+https://github.com/BridgeCoreAI/residual-risk-case/actions/runs/47739105347
+at executable commit `a95c983bc0c3db799865b98dec9f9026c3e2504c`
+recorded **86 passed on Python 3.10 and 86 passed on Python 3.12**,
+with zero `xfail` or `xpass` results in the explicit Part 3 suite.
+This includes the original 3 review tests and 10 additional remediation
+regressions, plus the prior 73 tests. Existing evidence/recovery jobs passed.
+
+**Remaining review gates — not closed by these tests:**
+- The input digests must truly originate from an independently trusted,
+  access-controlled registry. Re-deriving the digests from attacker-controlled
+  content would nullify this safeguard.
+- A signed synthetic summary may still be fabricated by an attacker with the
+  fixture issuer secret. These tests cannot establish that a real GitHub Actions
+  run produced the supplied 32 requests; external provenance is still required
+  for a production claim.
+- `chain_verified=true` is itself a signed summary field; the validation
+  layer does not independently replay the complete 32-entry chain.
+- Actual IAM, key custody, revocation and risk-owner authentication remain
+  absent; SQLite is not a tamper-evident enterprise audit log.
+- The Part 2 owner-signoff terminology still requires an explicit governance
+  decision and human reviewer attestation.
+
+**Disposition:** High-severity code-path consistency bypasses IR-01/02/03
+are remediated within the synthetic demonstrator, subject to an independent
+reviewer confirming the fix. **Still NO GO for merge or public assurance
+claims** until separate review and remaining scope/wording decisions are resolved.
