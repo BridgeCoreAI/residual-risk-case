@@ -1,3 +1,5 @@
+> **Initial high-finding remediation snapshot — superseded for latest status.** This records the first corrective phase (104 tests). Later work covers the remaining medium and low findings and the current evidence is in the [17-finding tracker](claude-review-all-findings-tracker.md). The historical findings and limitations below remain retained for traceability.
+
 # GEO-001 Part 3 — Claude second-model remediation record
 
 **Date:** 2026-12-06 (Eastern Time)  
