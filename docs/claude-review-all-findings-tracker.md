@@ -2,6 +2,8 @@
 
 **Original reviewer evidence:** User-supplied `GEO-001_Part3_Second_Model_Technical_Review.md` and accompanying `common.py`, `p1.py`, `p2.py`, `mut.py`, `p3_skipped_tests_and_recovery.sh`. Preserve the original artifacts without editing or attributing subsequent remediation to Claude.
 
+**Identifier convention:** **Second-Model Review (SM)** is our internal prefix for findings originating from Claude's review. H = High, M = Medium, and L = Low; e.g., SM-H1 is the first High-severity finding. It is not a standardized severity scheme or terminology assigned by Claude.
+
 **Review classification:** Separate AI-model technical assessment, not a human audit.
 
 **Working branch:** `feature/part-3-risk-boundaries`. Publication and merge: **ON HOLD**.
