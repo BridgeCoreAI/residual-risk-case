@@ -17,6 +17,16 @@ from src.decision_attestation import sign_claim
 from tests.test_assurance_validation import setup, PEOPLE
 
 
+def assert_no_accepted_receipts(db_path):
+    # Fail-closed validation may refuse to create the receipt table at all.
+    with sqlite3.connect(db_path) as conn:
+        existing = conn.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name='decision_receipts'"
+        ).fetchone()
+        if existing:
+            assert conn.execute("SELECT count(*) FROM decision_receipts").fetchone()[0] == 0
+
+
 def test_h3_receipt_uses_verifier_recording_time(tmp_path):
     args = setup(tmp_path)
     # Test fixture assessment remains tied to its exact supplied instant.
@@ -44,8 +54,7 @@ def test_h3_approval_expired_at_recording_cannot_be_inserted(tmp_path):
     with pytest.raises(ValidationError, match="recording time|validity"):
         validate_and_record(**args)
     # No acceptance persisted.
-    with sqlite3.connect(args["db_path"]) as con:
-        assert con.execute("SELECT count(*) FROM decision_receipts").fetchone()[0] == 0
+    assert_no_accepted_receipts(args["db_path"])
 
 
 def test_h4_material_event_invalidates_existing_receipt(tmp_path):
