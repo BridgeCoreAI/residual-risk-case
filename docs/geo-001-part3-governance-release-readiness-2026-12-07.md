@@ -10,7 +10,7 @@
 - Original 17-finding register: [Claude second-model tracker](claude-review-all-findings-tracker.md). SM is the internal abbreviation for Second-Model Review, not an industry standard.
 - Older detailed closure assessment: [historical snapshot](claude-final-closure-assessment.md). Its 146-test verification and old H3/H4 limitations are superseded by subsequent engineering **only where specifically evidenced**.
 - SM-H3/H4 corrections: [engineering record](sm-h3-h4-runtime-continuity-remediation.md).
-- Latest independently inspected **pre-documentation-change** GitHub Actions run: [47756336437](https://github.com/BridgeCoreAI/residual-risk-case/actions/runs/47756336437), successful Python 3.10 and 3.12 jobs; the findings tracker records 160 tests per version.
+- Earlier independently inspected GitHub Actions run: [47756336437](https://github.com/BridgeCoreAI/residual-risk-case/actions/runs/47756336437), successful Python 3.10 and 3.12 jobs; the findings tracker records 160 tests per version.
 - Policy reconciliation: [proposed v0.1 decision addendum](geo-001-part3-proposed-risk-decision-addendum-v0.1.md). The historical `risk_register/geo-001.json` value remains unchanged.
 
 ## Governance decisions
@@ -23,7 +23,7 @@
 | Reapproval workflow after material change | OPEN | Existing demo blocks; no complete rebaseline, human reapproval and resume workflow |
 | H3 decision-time validity | PASS (tested synthetic scope) | Verifier-side recording time; host clock not externally attested |
 | H4 context continuity | PASS (tested explicit fixture events) | Nine types registered; unrecorded enterprise changes cannot be detected |
-| Current-head CI after documentation changes | PENDING verification | Do not repurpose prior CI SHA as a test of new documentation commits |
+| CI for reconciliation documentation commit | PASS | [Run 47762607196](https://github.com/BridgeCoreAI/residual-risk-case/actions/runs/47762607196) succeeded on Python 3.10 and 3.12 at commit `7905e4dd98e5d89af3f5d9be800fdd2e22a270e6`; later commits need their own check |
 | All 17 finding dispositions bounded | PASS (existing register; qualified) | Eight synthetic-scope closure decisions in older snapshot, nine still qualified; no production closure |
 | Real risk-owner sign-off / external identity and CI provenance | NOT CLAIMED | Explicitly excluded from research-level assurance |
 | Merge and publication authority | NOT GRANTED | Requires user's distinct authorization |
@@ -35,7 +35,11 @@ The research demonstration does **not** implement production IAM, PKI, authentic
 ## Remaining controlled steps
 
 1. Verify feature-branch head, check the proposed addendum and referenced register links, and inspect the CI status for that exact commit.
-2. Complete final claims-to-evidence review for any intended article, research case study or website language, using explicit descriptions of limitations and historical findings.
+2. Review the completed [final claims-to-evidence matrix](geo-001-part3-final-claims-evidence-matrix-2026-12-07.md) against any proposed article, case study or website text; a document does not confer publication authority.
 3. Obtain a distinct user decision for any merge or publication. **No approval is inferred from the request to perform reconciliation.**
 
 **Checkpoint conclusion:** The *policy-documentation conflict* is reconciled by a proposed versioned addendum. Neither enterprise policy adoption nor production authorization continuity is demonstrated. The merge/publication decision remains **NO GO**.
+
+## Claims reconciliation follow-up — December 7, 2026
+
+The [final claims-to-evidence matrix](geo-001-part3-final-claims-evidence-matrix-2026-12-07.md) maps eight bounded research claims to evidence, reconciles all 17 finding dispositions and identifies prohibited overclaims. Both Python CI jobs passed for the earlier documentation commit `7905e4d` in run [47762607196](https://github.com/BridgeCoreAI/residual-risk-case/actions/runs/47762607196). The matrix and this update are later documentation commits and require exact-head CI validation. Release remains **NO GO**; no real risk-owner acceptance or public release was authorized.
