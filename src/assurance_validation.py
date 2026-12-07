@@ -48,6 +48,69 @@ DEMO_BASELINE_CONTEXT = {
     "control_version": "purpose-gate-v1",
 }
 
+DEMO_BASELINE_REVISION = "geo001-context-v1"
+MATERIAL_EVENT_TYPES = frozenset({
+    "model_version_changed", "data_source_changed", "permissions_changed",
+    "tool_integration_changed", "use_case_changed", "control_version_changed",
+    "incident_detected", "control_test_failed", "vendor_change",
+})
+
+
+def _create_event_table(conn):
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS material_events ("
+        "event_id INTEGER PRIMARY KEY AUTOINCREMENT, "
+        "event_type TEXT NOT NULL, occurred_at TEXT NOT NULL, "
+        "baseline_revision TEXT NOT NULL, details_hash TEXT NOT NULL)"
+    )
+
+
+def _configured_ledger(db_path):
+    if not isinstance(db_path, (str, Path)) or not str(db_path).strip():
+        raise ValidationError("persistent SQLite file path required")
+    configured = os.environ.get("GEO001_LEDGER_PATH")
+    if not configured or Path(configured).resolve() != Path(db_path).resolve():
+        raise ValidationError("trusted configured ledger path required")
+    return Path(db_path)
+
+
+def _has_material_event(conn):
+    _create_event_table(conn)
+    return conn.execute("SELECT 1 FROM material_events LIMIT 1").fetchone() is not None
+
+
+@_validation_boundary
+def record_material_event(*, db_path, event_type, details, authorized_fixture=False):
+    """Record an explicit synthetic change or failure, invalidating prior review.
+
+    Requires fixture authorization. This is NOT event ingestion from a real
+    model registry, SIEM, IAM or CI provider.
+    """
+    if authorized_fixture is not True:
+        raise ValidationError("event recorder fixture authority required")
+    if event_type not in MATERIAL_EVENT_TYPES:
+        raise ValidationError("unknown material event type")
+    if not isinstance(details, dict) or not details:
+        raise ValidationError("material event details required")
+    path = _configured_ledger(db_path)
+    if path.suffix != ".sqlite" or not path.parent.is_dir():
+        raise ValidationError("invalid configured event ledger")
+    with sqlite3.connect(str(path), timeout=15) as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        _create_event_table(conn)
+        at = datetime.now(timezone.utc).isoformat()
+        cursor = conn.execute(
+            "INSERT INTO material_events (event_type, occurred_at, baseline_revision, details_hash) "
+            "VALUES (?, ?, ?, ?)",
+            (event_type, at, DEMO_BASELINE_REVISION, fingerprint(details)),
+        )
+        event_id = cursor.lastrowid
+        conn.commit()
+    return {"event_id": event_id, "event_type": event_type,
+            "status": "REVALIDATION_REQUIRED", "recorded_at": at,
+            "baseline_revision": DEMO_BASELINE_REVISION}
+
+
 REVALIDATION_FIELDS = (
     "model_version", "data_sources", "agent_permissions",
     "tool_integrations", "use_case", "control_version"
@@ -237,6 +300,8 @@ def validate_and_record(*, db_path, policy, assessment, evidence,
     # Reject backdated clocks before any calculation or record writes.
     if now.tzinfo is None or abs((datetime.now(timezone.utc) - now.astimezone(timezone.utc)).total_seconds()) > 60:
         raise ValidationError("caller supplied evaluation clock differs from trusted system time")
+    # A caller timestamp is used for existing assessment signatures only;
+    # the verifier independently determines recording and expiry validity.
     provenance = validate_evidence_issuer(
         evidence, issuer_envelope, trusted_issuers, now)
     recompute_verified_assessment(
@@ -274,21 +339,33 @@ def validate_and_record(*, db_path, policy, assessment, evidence,
     conn = sqlite3.connect(str(db_path), timeout=15)
     try:
         conn.execute("BEGIN IMMEDIATE")
+        if _has_material_event(conn):
+            raise ValidationError("revalidation_required: material event in baseline history")
+        recording_time = datetime.now(timezone.utc)
+        if abs((recording_time - now.astimezone(timezone.utc)).total_seconds()) > 60:
+            raise ValidationError("evaluation expired before receipt recording")
+        if (_timestamp(approval_envelope["claim"]["expires_at"]) <= recording_time
+                or _timestamp(policy_envelope["claim"]["expires_at"]) <= recording_time
+                or _timestamp(approval_envelope["claim"]["issued_at"]) > recording_time):
+            raise ValidationError("approval or policy invalid at receipt recording time")
         conn.execute(
             "CREATE TABLE IF NOT EXISTS decision_receipts ("
             "decision_id TEXT PRIMARY KEY, recorded_at TEXT NOT NULL, "
             "policy_hash TEXT NOT NULL, evidence_hash TEXT NOT NULL, "
             "context_hash TEXT NOT NULL, issuer TEXT NOT NULL, "
-            "expires_at TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'active')"
+            "expires_at TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'active', "
+            "baseline_revision TEXT NOT NULL)"
         )
         conn.execute(
             "INSERT INTO decision_receipts "
-            "(decision_id, recorded_at, policy_hash, evidence_hash, context_hash, issuer, expires_at, status) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            (receipt["decision_id"], receipt["recorded_at"],
+            "(decision_id, recorded_at, policy_hash, evidence_hash, context_hash, issuer, "
+            "expires_at, status, baseline_revision) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (receipt["decision_id"], recording_time.isoformat(),
              receipt["signed_policy_hash"], receipt["evidence_hash"],
              fingerprint(current_context), provenance["issuer"],
-             approval_envelope["claim"]["expires_at"], "active")
+             approval_envelope["claim"]["expires_at"], "active",
+             DEMO_BASELINE_REVISION)
         )
         conn.commit()
     except sqlite3.IntegrityError as exc:
@@ -301,6 +378,8 @@ def validate_and_record(*, db_path, policy, assessment, evidence,
         raise
     finally:
         conn.close()
+    receipt["recorded_at"] = recording_time.isoformat()
+    receipt["baseline_revision"] = DEMO_BASELINE_REVISION
     receipt["evidence_provenance"] = provenance
     receipt["operating_context_hash"] = fingerprint(current_context)
     receipt["revalidation_triggers"] = []
@@ -324,12 +403,16 @@ def receipt_status(*, db_path, decision_id, current_context):
         raise ValidationError("ledger path differs from configured repository")
     with sqlite3.connect(f"file:{Path(db_path).resolve()}?mode=ro", uri=True) as con:
         found = con.execute(
-            "SELECT expires_at, context_hash, status FROM decision_receipts "
+            "SELECT expires_at, context_hash, status, baseline_revision FROM decision_receipts "
             "WHERE decision_id=?", (decision_id,)
         ).fetchone()
+        if found and _has_material_event(con):
+            return "REVALIDATION_REQUIRED"
     if not found:
         return "NOT_FOUND"
-    expiry, stored_context, state = found
+    expiry, stored_context, state, revision = found
+    if revision != DEMO_BASELINE_REVISION:
+        return "REVALIDATION_REQUIRED"
     if state != "active":
         return "REVOKED"
     if _timestamp(expiry) <= datetime.now(timezone.utc):
