@@ -108,4 +108,3 @@ That is the claim the evidence supports. The next challenge is extending those b
 - **CI baseline preceding this article draft:** [GitHub Actions 47763827934](https://github.com/BridgeCoreAI/residual-risk-case/actions/runs/47763827934), Python 3.10 and 3.12 successful at `d14d8b0f44d6599ca0c9d85afab847e57255840d`. Check CI again for the article commit and any subsequent revision.
 - **Lab scope:** synthetic requests and roles, fixed baseline, explicit fixture events, local host clock, locally checked evidence and SQLite ledger.
 - **Not demonstrated:** genuine human-identity authentication, external CI issuer attestation, automatic enterprise change detection, immutable audit records, production-grade risk capacity determination or complete reapproval after change.
-- **Approval:** editorial draft only. Do not merge, publish, attribute Claude approval or announce a release without separate authorization.
