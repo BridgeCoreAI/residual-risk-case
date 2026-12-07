@@ -47,6 +47,7 @@ def setup(tmp_path):
         "conditions": {"commit": "a" * 40, "ci_run": "123456", "python": "3.12.3",
                        "environment": "CI"}
     }
+    evidence["simulation"] = {"results": {"gate_on": {"requests": 32, "allowed": 3, "blocked": 29, "leaks": 0, "chain_verified": True}}}
     assessment = evaluate_documented_scenario(
         POLICY, {"likelihood": 4, "impact": 5}, evidence,
         observed_leaks=0, impact_scenario=IMPACT, now=NOW,
@@ -81,7 +82,11 @@ def setup(tmp_path):
         issuer_envelope=signed(issuer_claim, "ci-fixture", ISSUERS),
         trusted_people=PEOPLE, trusted_issuers=ISSUERS,
         baseline_context=copy.deepcopy(CONTEXT),
-        current_context=copy.deepcopy(CONTEXT), now=NOW
+        current_context=copy.deepcopy(CONTEXT), now=NOW,
+        registered_inherent={"likelihood": 4, "impact": 5},
+        registered_impact=copy.deepcopy(IMPACT),
+        trusted_inherent_hash=fingerprint({"likelihood": 4, "impact": 5}),
+        trusted_impact_hash=fingerprint(IMPACT)
     )
 
 
