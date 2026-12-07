@@ -1,11 +1,7 @@
-"""Adversarial regression tests for remediation IR-01, IR-02, IR-03.
+"""Mandatory adversarial regression checks for remediated IR-01/02/03.
 
-These probes deliberately assemble internally inconsistent assessment records
-then re-attest them with fixture keys. The verifier is expected to reject them,
-but the current version checks envelope integrity rather than recomputation.
-Each test is xfail(strict=True) so the CI remains usable while visibly tracking
-the documented security gap. An unexpected pass becomes a CI failure until
-the finding is reviewed and the test is converted to a normal regression.
+Each probe attempts to re-sign an inconsistent assessment. The independent
+validation boundary must reject each manipulated record.
 """
 import pytest
 
