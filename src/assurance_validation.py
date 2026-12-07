@@ -239,15 +239,15 @@ def validate_and_record(*, db_path, policy, assessment, evidence,
     except AttestationError as exc:
         raise ValidationError("decision verification failed: " + str(exc)) from exc
 
+    if (not isinstance(db_path, (str, Path)) or not str(db_path).strip()
+            or str(db_path) == ":memory:" or Path(db_path).is_dir()
+            or Path(db_path).suffix != ".sqlite"):
+        raise ValidationError("persistent SQLite file path required")
     configured_ledger = os.environ.get("GEO001_LEDGER_PATH")
     if not configured_ledger:
         raise ValidationError("trusted configured ledger path required")
     if Path(configured_ledger).resolve() != Path(db_path).resolve():
         raise ValidationError("ledger path differs from trusted configured repository")
-    if (not isinstance(db_path, (str, Path)) or not str(db_path).strip()
-            or str(db_path) == ":memory:" or Path(db_path).is_dir()
-            or Path(db_path).suffix != ".sqlite"):
-        raise ValidationError("persistent SQLite file path required")
     if not Path(db_path).parent.is_dir():
         raise ValidationError("ledger directory must already exist")
     conn = sqlite3.connect(str(db_path), timeout=15)
