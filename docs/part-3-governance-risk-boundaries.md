@@ -56,3 +56,74 @@ The GitHub CI workflow now explicitly runs the Part 3 test file. It continues th
 ## Publication gate
 
 Do not revise the published case study, infographic, Substack, or `main` until: new CI tests pass, the scope limitations are reviewed, evidence record is pinned to commit and CI run, and the claim language is checked against actual tests.
+
+
+## Iteration 2 — Governance semantics and modeled impact (December 6, 2026)
+
+### Explicit policy reconciliation
+
+The Part 2 scenario register records `tolerance: "Medium or below without owner sign-off"`.
+This is retained unchanged as a historical baseline, but is **not** imported as
+the Part 3 authorization rule. The terms are separated:
+
+- **Risk appetite boundary:** numerical residual score at or below 10 makes a case
+  eligible for *human review* only.
+- **Operational risk tolerance:** the bounded 32-request synthetic stream should
+  contain no unauthorized reads. A positive leak count causes escalation even if
+  a previously computed residual rating remains Medium.
+- **Risk capacity:** the fictional USD 250,000 threshold is compared against a
+  **separate documented hypothetical impact estimate**, not against the test count.
+
+The owner-signoff inconsistency remains an explicit **open governance decision**:
+do not claim the policy has been adopted, and do not edit the original register
+without documenting a superseding decision and rationale. Part 3 currently
+chooses the conservative research rule: no automatic acceptance.
+
+### Impact fixture and transparent calculation
+
+`risk_register/geo-001-impact-scenario.json` is a synthetic scenario, marked
+`basis=hypothetical`, with preparer, date, and explicit assumption text.
+It contains fictional USD amounts: investigation 25,000; notification 15,000;
+legal 35,000; remediation 20,000; customer support 5,000. **Total: USD 100,000.**
+
+`src/impact_model.py` computes an exact decimal sum of the documented categories;
+refuses negative/nonfinite values, unsupported currency, duplicate categories,
+missing assumptions, missing rationales, and unlabelled observed-loss claims.
+The modeled cost is a simple deterministic research fixture. It is **not** a
+forecast, verified expected loss, measured risk capacity, or evidence of how
+often the GEO-001 misuse occurs. The model does not establish independence of
+cost components, probability weighting, or insurance/contract offsets.
+
+### Policy digest and integration boundary
+
+`src/governance_decision.py:evaluate_documented_scenario()` consumes the
+structured impact fixture and checks the input policy against an expected
+SHA-256 of canonical JSON. For real deployment, the expected digest would
+have to come from a trusted, change-controlled policy registry. Recomputing
+the expected digest from the same untrusted policy would defeat the check.
+The current integration is synthetic and provides **neither identity validation
+nor authenticated approval**. It only provides testable change detection
+against a supplied reference digest.
+
+The function emits `risk_accepted=false` and
+`execution_authorized=false`; it does not execute a location read.
+`policy_authorized` in the older `assess()` function is an illustrative
+trusted-caller input. For research demonstrations use the documented-scenario
+wrapper so impact assumptions and expected digest are visible.
+
+### Verification and publication guardrails
+
+Test files:
+- `tests/test_governance_decision.py` — 20 draft policy/decision tests.
+- `tests/test_impact_model.py` — 13 transparent impact calculation tests.
+- `tests/test_governance_integration.py` — 6 integration and policy-digest tests.
+
+The CI workflow explicitly runs all three files. The recorded result must be
+checked on the *latest branch commit* before describing the extension as tested.
+No Part 3 test is a certification, production validation, or independent audit.
+
+**Next unresolved engineering questions:** authenticate policy provenance and
+risk-owner authority; provide a real evidence-binding interface; address
+policy change triggers and decision replay; examine alternative loss estimates
+and uncertainty rather than treating the fictional USD 100,000 as predictive;
+clarify Part 2's 90-day boundary as part of versioned policy governance.
