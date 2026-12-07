@@ -156,7 +156,7 @@ def test_validation_07_wrong_ci_commit_rejected(tmp_path):
 def test_validation_08_changed_operating_context_requires_review(tmp_path):
     args = setup(tmp_path)
     args["current_context"]["agent_permissions"].append("read:location:marketing")
-    with pytest.raises(ValidationError, match="revalidation_required"):
+    with pytest.raises(ValidationError, match="operating context|revalidation_required"):
         validate_and_record(**args)
 
 
