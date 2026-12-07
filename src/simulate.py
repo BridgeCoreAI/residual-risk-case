@@ -14,6 +14,8 @@ from .purpose_gate import Gate, LocationStore, PurposeViolation
 
 # Fixed oracle independent of mutable implementation policy.
 EXPECTED_ALLOWED_PURPOSES = frozenset(("navigation", "fraud_prevention"))
+# Reviewed fixed-stream reference, separate from Gate policy and generated summary.
+EXPECTED_GATE_CHAIN_HEAD = "a4207e0499afedd3aa02806fbb3d4da29b8cb07af6004ea7c7b19f76953db72b"
 
 NOW = datetime(2026, 11, 13, 12, 0, tzinfo=timezone.utc)
 FUTURE = (NOW + timedelta(days=30)).isoformat()
@@ -47,13 +49,15 @@ def chain(entries):
     return out
 
 
-def verify_chain(chained):
+def verify_chain(chained, expected_head=None):
     prev = "0" * 64
     for e in chained:
         body = {k: v for k, v in e.items() if k not in ("prev", "hash")}
         if e["prev"] != prev or e["hash"] != hashlib.sha256((prev + json.dumps(body, sort_keys=True)).encode()).hexdigest():
             return False
         prev = e["hash"]
+    if expected_head is not None and prev != expected_head:
+        return False
     return True
 
 
