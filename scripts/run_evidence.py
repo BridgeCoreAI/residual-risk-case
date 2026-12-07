@@ -58,6 +58,9 @@ def main():
     report = ROOT / ".pytest_report.json"
     proc = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "--junitxml", str(ROOT / ".junit.xml")],
                           cwd=ROOT, text=True, capture_output=True)
+    if proc.returncode != 0:
+        print(proc.stdout[-12000:], file=sys.stderr)
+        print(proc.stderr[-4000:], file=sys.stderr)
     import xml.etree.ElementTree as ET
     cases = list(ET.parse(ROOT / ".junit.xml").getroot().iter("testcase"))
     manifest = json.loads((ROOT / "risk_register" / "geo-001-required-tests.json").read_text())
